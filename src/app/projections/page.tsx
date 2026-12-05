@@ -1,22 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ChampionshipProjection, DriverProjection, ConstructorProjection } from "@/lib/types";
+import type { ChampionshipProjection } from "@/lib/types";
 import { fetchJson } from "@/lib/api/clientFetch";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ProjectedPointsBar, ProbabilityGrid, useRevealOnMount } from "@/components/projections/ProjectionBars";
+import { DriverProjectionRow, ConstructorProjectionRow } from "@/components/projections/ProjectionRows";
+import { useUrlTab } from "@/hooks/useUrlTab";
 
 type ProjectionsUnavailable = { available: false; reason?: string };
 type ProjectionsResponse = ChampionshipProjection | ProjectionsUnavailable;
-type ProjectionView = "drivers" | "constructors";
 
-function normalizeView(value: string | null): ProjectionView {
-  return value === "constructors" ? "constructors" : "drivers";
-}
+const PROJECTION_VIEWS = ["drivers", "constructors"] as const;
 
 function isAvailable(data: ProjectionsResponse | undefined): data is ChampionshipProjection {
   return !!data && Array.isArray((data as ChampionshipProjection).drivers);
@@ -26,124 +21,14 @@ async function fetchProjections(): Promise<ProjectionsResponse> {
   return fetchJson<ProjectionsResponse>("/api/projections");
 }
 
-function ProjectionRow({ driver, maxWinProb }: { driver: DriverProjection; maxWinProb: number }) {
-  const ready = useRevealOnMount();
-
-  return (
-    <div className="rounded-lg bg-surface-2 border border-border p-4 space-y-3 hover:bg-accent/10 transition-colors">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <span
-            className="inline-block w-3 h-3 rounded-full"
-            style={{ backgroundColor: driver.teamColour }}
-          />
-          <span className="font-mono text-xs text-muted-foreground w-8 tabular-nums">{driver.driverCode}</span>
-          <span className="font-semibold text-sm min-w-0 truncate">{driver.fullName}</span>
-          <span className="text-xs text-muted-foreground shrink-0">{driver.teamName}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground text-sm font-mono tabular-nums">{Math.round(driver.currentPoints)} pts</span>
-          <Badge className="bg-surface-3 border-border text-foreground/80 text-xs font-mono px-2">
-            P50: {Math.round(driver.projectedPoints.p50)}
-          </Badge>
-        </div>
-      </div>
-
-      <ProjectedPointsBar
-        p10={driver.projectedPoints.p10}
-        p50={driver.projectedPoints.p50}
-        p90={driver.projectedPoints.p90}
-        color={driver.teamColour}
-      />
-
-      <ProbabilityGrid
-        color={driver.teamColour}
-        ready={ready}
-        items={[
-          { label: "Win title", value: Math.min((driver.winProbability / maxWinProb) * 100, 100), display: `${driver.winProbability.toFixed(1)}%` },
-          { label: "Podium finish", value: Math.min(driver.podiumProbability, 100), display: `${driver.podiumProbability.toFixed(1)}%` },
-          { label: "Top 5", value: Math.min(driver.top5Probability, 100), display: `${driver.top5Probability.toFixed(1)}%` },
-        ]}
-      />
-    </div>
-  );
-}
-
-function ConstructorProjectionRow({
-  constructor,
-  maxChampionProb,
-}: {
-  constructor: ConstructorProjection;
-  maxChampionProb: number;
-}) {
-  const ready = useRevealOnMount();
-
-  return (
-    <div className="rounded-lg bg-surface-2 border border-border p-4 space-y-3 hover:bg-accent/10 transition-colors">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <span
-            className="inline-block w-3 h-3 rounded-full"
-            style={{ backgroundColor: constructor.teamColour }}
-          />
-          <span className="font-semibold text-sm min-w-0 truncate">{constructor.constructorName}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground text-sm font-mono tabular-nums">{Math.round(constructor.currentPoints)} pts</span>
-          <Badge className="bg-surface-3 border-border text-foreground/80 text-xs font-mono px-2">
-            P50: {Math.round(constructor.projectedPoints.p50)}
-          </Badge>
-        </div>
-      </div>
-
-      <ProjectedPointsBar
-        p10={constructor.projectedPoints.p10}
-        p50={constructor.projectedPoints.p50}
-        p90={constructor.projectedPoints.p90}
-        color={constructor.teamColour}
-      />
-
-      <ProbabilityGrid
-        color={constructor.teamColour}
-        ready={ready}
-        items={[
-          {
-            label: "Win title",
-            value: Math.min((constructor.championProbability / maxChampionProb) * 100, 100),
-            display: `${constructor.championProbability.toFixed(1)}%`,
-          },
-          {
-            label: "Top 3",
-            value: Math.min(constructor.top3Probability, 100),
-            display: `${constructor.top3Probability.toFixed(1)}%`,
-          },
-          {
-            label: "Top 5",
-            value: Math.min(constructor.top5Probability, 100),
-            display: `${constructor.top5Probability.toFixed(1)}%`,
-          },
-        ]}
-      />
-    </div>
-  );
-}
-
 export default function ProjectionsPage() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const [activeView, setActiveView] = useState<ProjectionView>(() => normalizeView(searchParams.get("view")));
+  const [activeView, onViewChange] = useUrlTab("view", PROJECTION_VIEWS, "drivers");
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["projections"],
     queryFn: fetchProjections,
     staleTime: 24 * 60 * 60 * 1000, // 24 hours — matches the server-side daily cache
   });
-
-  useEffect(() => {
-    setActiveView(normalizeView(searchParams.get("view")));
-  }, [searchParams]);
 
   const available = isAvailable(data);
   const projection = available ? data : undefined;
@@ -154,21 +39,6 @@ export default function ProjectionsPage() {
   // (e.g. season not started), use 1 so bars render at 0% rather than NaN.
   const maxWinProb = Math.max(projection?.drivers[0]?.winProbability ?? 0, 1);
   const maxChampionProb = Math.max(projection?.constructors[0]?.championProbability ?? 0, 1);
-
-  function onViewChange(next: string) {
-    const normalized = normalizeView(next);
-    setActiveView(normalized);
-
-    const params = new URLSearchParams(searchParams.toString());
-    if (normalized === "drivers") {
-      params.delete("view");
-    } else {
-      params.set("view", normalized);
-    }
-
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }
 
   return (
     <div>
@@ -228,7 +98,7 @@ export default function ProjectionsPage() {
           <TabsContent value="drivers">
             <div className="space-y-3">
               {projection.drivers.map((driver) => (
-                <ProjectionRow key={driver.driverId} driver={driver} maxWinProb={maxWinProb} />
+                <DriverProjectionRow key={driver.driverId} driver={driver} maxWinProb={maxWinProb} />
               ))}
             </div>
           </TabsContent>

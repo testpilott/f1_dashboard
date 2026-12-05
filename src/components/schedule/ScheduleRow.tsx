@@ -29,6 +29,10 @@ function buildSessions(race: Race): SessionEntry[] {
 
 export default function ScheduleRow({ race }: { race: Race }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  // Read the clock once per mount (lazy initializer) rather than on every
+  // render — render must stay pure (react-hooks/purity). `finished` only
+  // affects expanded content, which never renders during SSR/hydration.
+  const [mountedAtMs] = useState(() => Date.now());
   const userTz = useSyncExternalStore(
     _noopSubscribe,
     () => Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -39,7 +43,7 @@ export default function ScheduleRow({ race }: { race: Race }) {
   const past = isPast(raceDate);
   // Stricter than `past` (which flips at midnight on race day): only swap
   // the timings for the classification once the race has actually run.
-  const finished = hasRaceFinished(race.date, race.time ?? null, Date.now());
+  const finished = hasRaceFinished(race.date, race.time ?? null, mountedAtMs);
   const isSprint = Boolean(race.Sprint);
   const circuitImgUrl = getCircuitImageUrl(race.Circuit.circuitId);
   const circuitTz = CIRCUIT_COORDS[race.Circuit.Location.country]?.timezone ?? "UTC";

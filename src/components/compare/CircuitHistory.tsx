@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import PositionBadge from "@/components/compare/PositionBadge";
 import type { CircuitHeadToHead } from "@/lib/stats/circuitHeadToHead";
-import type { CompareData, DriverResult } from "@/hooks/useDriverComparison";
+import type { CompareData } from "@/hooks/useDriverComparison";
 import type { Race, DriverStanding } from "@/lib/types";
 
 interface Props {
