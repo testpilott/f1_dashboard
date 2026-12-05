@@ -87,7 +87,9 @@ src/lib/
     routeHelpers.ts            badRequest / serverError / etc.
     clientFetch.ts             Browser fetch JSON helper
     withRateLimit.ts           Per-route IP rate limit
-    jolpica.ts                 Ergast clone wrapper
+    jolpica/                   Ergast clone wrapper (barrel: index.ts)
+      client.ts                  The single shared Jolpica HTTP client
+      standings.ts / schedule.ts / results.ts / career.ts  Domain fetchers
     mrData.ts                  MRData envelope + pagination helpers
     championshipVerification.ts Championship counting helper
     openf1.ts                  Live session wrapper

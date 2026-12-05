@@ -68,7 +68,7 @@ helpers. Open these to see real usage:
 
 | File | Upstream | DataClass it tends to pass |
 |---|---|---|
-| [jolpica.ts](../src/lib/api/jolpica.ts) | `https://api.jolpi.ca/ergast/f1` | `seasonSchedule`, `liveStandings`, `careerStats`, `circuitRecords` |
+| [jolpica/](../src/lib/api/jolpica/index.ts) (`standings`, `schedule`, `results`, `career` + shared `client`) | `https://api.jolpi.ca/ergast/f1` | `seasonSchedule`, `liveStandings`, `careerStats`, `circuitRecords` |
 | [openf1.ts](../src/lib/api/openf1.ts) | `https://api.openf1.org/v1` | `liveTelemetry`, `liveResults` |
 | [openmeteo.ts](../src/lib/api/openmeteo.ts) | Open-Meteo forecast | `weather` |
 | [wikidata.ts](../src/lib/api/wikidata.ts) | Wikidata SPARQL/REST | `socialBio` |
@@ -78,16 +78,26 @@ helpers. Open these to see real usage:
 Skeleton of a wrapper (paraphrased):
 
 ```ts
-// src/lib/api/jolpica.ts (internal helper pattern)
+// src/lib/api/jolpica/client.ts (internal helper pattern)
 import { createApiFetcher } from "@/lib/api/createApiFetcher";
 import { adaptiveRevalidate, type DataClass } from "@/lib/cacheStrategy";
 
-const jolpicaFetch = createApiFetcher("https://api.jolpi.ca/ergast/f1", "jolpica");
+const jolpicaApi = createApiFetcher("https://api.jolpi.ca/ergast/f1", "Jolpica");
 
-async function jolpicaApi<T>(path: string, dataClass: DataClass): Promise<T> {
-  return jolpicaFetch<T>(path, adaptiveRevalidate(dataClass));
+export async function jolpicaFetch<T>(path: string, dataClass: DataClass): Promise<T> {
+  return jolpicaApi<T>(path, adaptiveRevalidate(dataClass));
 }
 ```
+
+Domain modules (`standings.ts`, `results.ts`, …) all import this one
+`jolpicaFetch`, so they share a single limiter / coalescing map / pacing
+clock. Callers import from the barrel, `@/lib/api/jolpica`.
+
+Every server-side upstream request also carries an identifying
+`User-Agent` (added in `fetchWithTimeout`; override with
+`OUTBOUND_USER_AGENT`). Jolpica's edge has 403'd Node's default request
+fingerprint since 2026-11 — do not bypass `fetchWithTimeout` with a raw
+`fetch()` for upstream calls.
 
 **The `dataClass` argument is mandatory** — that's the only knob you turn for
 freshness. Never pass a raw integer.
