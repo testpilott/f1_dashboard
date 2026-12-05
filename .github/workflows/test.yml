@@ -45,4 +45,7 @@ jobs:
             sleep 1
           done
 
-          SMOKE_BASE_URL=http://127.0.0.1:3000 npm run smoke:api
+          # ci mode: stale committed snapshots / a degraded upstream are
+          # warnings here (they're environment, not the code under test);
+          # Production Smoke keeps enforcing freshness strictly.
+          SMOKE_MODE=ci SMOKE_BASE_URL=http://127.0.0.1:3000 npm run smoke:api

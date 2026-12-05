@@ -6,6 +6,43 @@ const retryDelayMs = Number(process.env.SMOKE_RETRY_DELAY_MS ?? 1000);
 const DAILY_SNAPSHOT_MAX_AGE_HOURS = Number(process.env.SMOKE_DAILY_SNAPSHOT_MAX_AGE_HOURS ?? 48);
 const WEEKLY_SNAPSHOT_MAX_AGE_HOURS = Number(process.env.SMOKE_WEEKLY_SNAPSHOT_MAX_AGE_HOURS ?? 8 * 24);
 
+// "strict" (default; production smoke): every problem fails the run.
+// "ci" (pre-merge CI): problems caused by the environment rather than the
+// code under test — stale committed snapshots or a degraded upstream — are
+// reported as warnings so a Jolpica blip or a stuck cron can't block every
+// push. Code-level problems (HTTP errors, wrong shapes, regressions) still fail.
+const smokeMode = process.env.SMOKE_MODE ?? "strict";
+
+/** Committed snapshot older than its freshness budget. */
+export class SnapshotStaleError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "SnapshotStaleError";
+  }
+}
+
+/** Route answered with its documented graceful-degradation shape. */
+export class UpstreamDegradedError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "UpstreamDegradedError";
+  }
+}
+
+/** "fail" or "warn" for a check error, given the smoke mode. */
+export function classifyFailure(err, mode) {
+  if (mode !== "ci") return "fail";
+  return err instanceof SnapshotStaleError || err instanceof UpstreamDegradedError ? "warn" : "fail";
+}
+
+/** Throws UpstreamDegradedError for `{ available: false, reason }` payloads. */
+export function assertNotDegraded(payload) {
+  if (isObject(payload) && payload.available === false) {
+    const reason = typeof payload.reason === "string" ? payload.reason : "no reason given";
+    throw new UpstreamDegradedError(`route degraded: ${reason}`);
+  }
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -48,7 +85,7 @@ export function assertSnapshotFreshness(check, payload) {
   if (source === "jolpica" || source === "snapshot") {
     const ageHours = readSnapshotAgeHours(payload);
     if (ageHours !== null && ageHours > check.snapshotMaxAgeHours) {
-      throw new Error(
+      throw new SnapshotStaleError(
         `snapshot is ${ageHours.toFixed(1)}h stale (max ${check.snapshotMaxAgeHours}h) — ${check.snapshotWorkflow} workflow may be stuck`,
       );
     }
@@ -176,6 +213,8 @@ export async function run() {
         throw new Error(`latency ${latencyMs}ms exceeded hard limit of ${hardLatencyMs}ms`);
       }
 
+      assertNotDegraded(payload);
+
       if (check.expectSnapshot) {
         const source = assertSnapshotFreshness(check, payload);
 
@@ -194,8 +233,13 @@ export async function run() {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      failures.push(`${check.name}: ${message}`);
-      console.error(`FAIL ${check.name}: ${message}`);
+      if (classifyFailure(err, smokeMode) === "warn") {
+        warnings.push(`${check.name}: ${message} (non-blocking in ${smokeMode} mode)`);
+        console.warn(`WARN ${check.name}: ${message} (non-blocking in ${smokeMode} mode)`);
+      } else {
+        failures.push(`${check.name}: ${message}`);
+        console.error(`FAIL ${check.name}: ${message}`);
+      }
     }
   }
 
@@ -206,7 +250,7 @@ export async function run() {
   }
 
   if (warnings.length > 0) {
-    console.warn(`\nSmoke checks completed with latency warnings (${warnings.length}):`);
+    console.warn(`\nSmoke checks completed with warnings (${warnings.length}):`);
     for (const warning of warnings) console.warn(`- ${warning}`);
   }
 

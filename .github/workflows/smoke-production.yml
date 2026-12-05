@@ -10,6 +10,17 @@ on:
         required: false
         default: "https://f1-dashboard-lilac.vercel.app"
 
+# Incident tracking: failures are tracked as ONE open GitHub issue labelled
+# `production-smoke` instead of 48 red runs a day.
+#   - first failure  → open the issue and fail the run (one notification)
+#   - still failing  → refresh the issue's "last failing run" line; the run
+#                      passes with a warning annotation (the open issue is
+#                      the signal)
+#   - recovered      → comment on and close the issue
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -26,6 +37,8 @@ jobs:
           node-version: 22
 
       - name: Run production smoke checks
+        id: smoke
+        continue-on-error: true
         env:
           SMOKE_BASE_URL: ${{ github.event.inputs.baseUrl || 'https://f1-dashboard-lilac.vercel.app' }}
           SMOKE_RETRIES: "4"
@@ -34,4 +47,47 @@ jobs:
           SMOKE_HARD_MAX_LATENCY_MS: "8000"
           SMOKE_DAILY_SNAPSHOT_MAX_AGE_HOURS: "48"
           SMOKE_WEEKLY_SNAPSHOT_MAX_AGE_HOURS: "192"
-        run: node tools/smoke-api.mjs
+        run: |
+          set -o pipefail
+          node tools/smoke-api.mjs 2>&1 | tee smoke.log
+
+      - name: Track incident issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OUTCOME: ${{ steps.smoke.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          LABEL="production-smoke"
+          NOW="$(date -u +%Y-%m-%dT%H:%MZ)"
+          OPEN=$(gh api "repos/$REPO/issues?labels=$LABEL&state=open&per_page=1" --jq '.[0].number // empty')
+
+          if [ "$OUTCOME" = "success" ]; then
+            if [ -n "$OPEN" ]; then
+              gh api "repos/$REPO/issues/$OPEN/comments" -f body="Recovered at $NOW — $RUN_URL" >/dev/null
+              gh api -X PATCH "repos/$REPO/issues/$OPEN" -f state=closed >/dev/null
+              echo "Closed incident #$OPEN."
+            fi
+            exit 0
+          fi
+
+          FAILURES=$(sed -n '/^Smoke checks failed/,$p' smoke.log | head -40)
+          BODY=$(printf 'Production smoke is failing.\n\n- First failing run: %s (%s)\n- Last failing run: %s (%s)\n\n```\n%s\n```\n\nThis issue closes automatically when a smoke run passes.' \
+            "$RUN_URL" "$NOW" "$RUN_URL" "$NOW" "$FAILURES")
+
+          if [ -z "$OPEN" ]; then
+            gh api "repos/$REPO/labels" -f name="$LABEL" -f color=d73a4a \
+              -f description="Open while Production Smoke is failing" >/dev/null 2>&1 || true
+            NUM=$(gh api "repos/$REPO/issues" -f title="Production smoke failing" -f body="$BODY" \
+              -f "labels[]=$LABEL" --jq '.number')
+            echo "::error::Production smoke failed — opened incident #$NUM"
+            exit 1
+          fi
+
+          # Already tracked: refresh the "last failing run" line (an edit, not a
+          # comment, so it doesn't notify anyone again) and keep the run green.
+          CURRENT=$(gh api "repos/$REPO/issues/$OPEN" --jq '.body')
+          UPDATED=$(printf '%s' "$CURRENT" | sed "s#^- Last failing run: .*#- Last failing run: $RUN_URL ($NOW)#")
+          gh api -X PATCH "repos/$REPO/issues/$OPEN" -f body="$UPDATED" >/dev/null
+          echo "::warning::Production smoke still failing — tracked in incident #$OPEN"
