@@ -28,7 +28,17 @@ const JOLPICA_BASE = "https://api.jolpi.ca/ergast/f1";
 // large season-results payload or a slow/tarpitted upstream doesn't abort on
 // the 8 s user-request default. Unset in production → default applies.
 const JOLPICA_TIMEOUT_MS = Number(process.env.JOLPICA_FETCH_TIMEOUT_MS) || undefined;
-const jolpicaApi = createApiFetcher(JOLPICA_BASE, "Jolpica", undefined, JOLPICA_TIMEOUT_MS);
+// Snapshot writers also set these to respect Jolpica's rate limits (burst
+// ~4 req/s plus an hourly quota, shared with every other tenant of a
+// GitHub-hosted runner's egress IP). Unset in production → unpaced, default
+// retries. See .github/workflows/snapshot-*.yml.
+const jolpicaApi = createApiFetcher(JOLPICA_BASE, "Jolpica", undefined, JOLPICA_TIMEOUT_MS, {
+  minIntervalMs: Number(process.env.JOLPICA_MIN_INTERVAL_MS) || undefined,
+  retry: {
+    maxAttempts: Number(process.env.JOLPICA_RETRY_ATTEMPTS) || undefined,
+    baseBackoffMs: Number(process.env.JOLPICA_RETRY_BASE_MS) || undefined,
+  },
+});
 
 async function jolpicaFetch<T>(path: string, dataClass: DataClass = "liveStandings"): Promise<T> {
   return jolpicaApi<T>(path, adaptiveRevalidate(dataClass));

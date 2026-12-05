@@ -1,5 +1,5 @@
 import { fetchWithTimeout } from "@/lib/api/fetchWithTimeout";
-import { withRetry } from "@/lib/api/retry";
+import { withRetry, type RetryOptions } from "@/lib/api/retry";
 import { createConcurrencyLimiter } from "@/lib/api/concurrencyLimiter";
 
 /**
@@ -35,8 +35,28 @@ export function createApiFetcher(
   // writers) pass a generous value so large payloads / a slow upstream
   // don't abort prematurely.
   timeoutMs?: number,
+  // Batch-job tuning; both unset in production so user requests behave as
+  // before. `minIntervalMs` spaces request STARTS (including retries and
+  // helper fan-outs such as championship verification, which callers can't
+  // pace themselves) to stay under an upstream burst limit. `retry` lengthens
+  // backoff so a 429 retry lands after the rate window, not inside it.
+  options: { minIntervalMs?: number; retry?: RetryOptions } = {},
 ) {
   const limiter = createConcurrencyLimiter(maxConcurrent);
+  const minIntervalMs =
+    Number.isFinite(options.minIntervalMs) && (options.minIntervalMs ?? 0) > 0
+      ? (options.minIntervalMs as number)
+      : 0;
+  let nextStartAt = 0;
+
+  /** Reserve the next start slot, then wait for it. No-op when unpaced. */
+  async function pace(): Promise<void> {
+    if (minIntervalMs === 0) return;
+    const now = Date.now();
+    const startAt = Math.max(now, nextStartAt);
+    nextStartAt = startAt + minIntervalMs;
+    if (startAt > now) await new Promise((resolve) => setTimeout(resolve, startAt - now));
+  }
   // In-flight GETs keyed by path+revalidate. Entries are removed as soon as
   // the promise settles, so failures are never cached — only genuinely
   // concurrent callers share a result (and share a failure).
@@ -50,6 +70,7 @@ export function createApiFetcher(
     const request = withRetry(async () => {
       await limiter.acquire();
       try {
+        await pace();
         const url = `${baseUrl}${path}`;
         const init = {
           next: { revalidate },
@@ -66,7 +87,7 @@ export function createApiFetcher(
       } finally {
         limiter.release();
       }
-    }).finally(() => {
+    }, options.retry).finally(() => {
       inFlight.delete(coalesceKey);
     });
 

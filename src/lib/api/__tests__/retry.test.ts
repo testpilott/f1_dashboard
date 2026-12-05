@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { isRetryable, withRetry } from "@/lib/api/retry";
+import { isRetryable, withRetry, MAX_ATTEMPTS } from "@/lib/api/retry";
 
 describe("isRetryable", () => {
   it("retries AbortError (DOMException)", () => {
@@ -73,5 +73,47 @@ describe("withRetry", () => {
     const fn = vi.fn().mockRejectedValue(new Error("Request failed: 404"));
     await expect(withRetry(fn)).rejects.toThrow(/404/);
     expect(fn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("withRetry options (batch jobs)", () => {
+  it("honours a custom attempt count", async () => {
+    const fn = vi.fn().mockRejectedValue(new Error("Request failed: 429"));
+    vi.useFakeTimers();
+    const p = withRetry(fn, { maxAttempts: 5, baseBackoffMs: 10 });
+    const assertion = expect(p).rejects.toThrow(/429/);
+    await vi.runAllTimersAsync();
+    await assertion;
+    expect(fn).toHaveBeenCalledTimes(5);
+    vi.useRealTimers();
+  });
+
+  it("waits roughly the custom base backoff before retrying", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5); // jitter multiplier = 1.0
+    const fn = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Request failed: 429"))
+      .mockResolvedValueOnce("ok");
+
+    const p = withRetry(fn, { baseBackoffMs: 10_000 });
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(fn).toHaveBeenCalledTimes(1); // still backing off
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(p).resolves.toBe("ok");
+    expect(fn).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("ignores invalid option values and keeps the defaults", async () => {
+    const fn = vi.fn().mockRejectedValue(new Error("Request failed: 500"));
+    vi.useFakeTimers();
+    const p = withRetry(fn, { maxAttempts: Number.NaN, baseBackoffMs: -5 });
+    const assertion = expect(p).rejects.toThrow(/500/);
+    await vi.runAllTimersAsync();
+    await assertion;
+    expect(fn).toHaveBeenCalledTimes(MAX_ATTEMPTS);
+    vi.useRealTimers();
   });
 });

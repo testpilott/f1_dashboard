@@ -24,8 +24,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function backoffDelay(attempt: number): number {
-  const nominal = BASE_BACKOFF_MS * 2 ** (attempt - 1);
+function backoffDelay(attempt: number, baseMs: number): number {
+  const nominal = baseMs * 2 ** (attempt - 1);
   const min = 1 - JITTER_RATIO;
   const span = JITTER_RATIO * 2;
   return Math.round(nominal * (min + Math.random() * span));
@@ -55,20 +55,37 @@ export function isRetryable(err: unknown): boolean {
   return /fetch failed|network|ECONN|ETIMEDOUT|socket hang up/i.test(err.message);
 }
 
+export interface RetryOptions {
+  /** Total attempts including the first. Default MAX_ATTEMPTS (3). */
+  maxAttempts?: number;
+  /** First backoff before jitter; doubles each retry. Default BASE_BACKOFF_MS. */
+  baseBackoffMs?: number;
+}
+
+function positiveOr(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
 /**
  * Run `fn` with bounded retry-with-backoff for transient failures.
  * Re-throws the last error if all attempts fail or the error is not retryable.
+ *
+ * The defaults suit user-facing requests (fail within a couple of seconds).
+ * Batch jobs facing a rate window (Jolpica 429s) pass longer options so a
+ * retry lands after the window rather than inside it.
  */
-export async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
+  const maxAttempts = Math.floor(positiveOr(options.maxAttempts, MAX_ATTEMPTS));
+  const baseMs = positiveOr(options.baseBackoffMs, BASE_BACKOFF_MS);
   let lastError: unknown;
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       return await fn();
     } catch (err) {
       lastError = err;
-      if (attempt >= MAX_ATTEMPTS || !isRetryable(err)) break;
-      await sleep(backoffDelay(attempt));
+      if (attempt >= maxAttempts || !isRetryable(err)) break;
+      await sleep(backoffDelay(attempt, baseMs));
     }
   }
 

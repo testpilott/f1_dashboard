@@ -9,8 +9,12 @@ on:
     paths-ignore:
       - "data/snapshots/**"
 
+# Shared with snapshot-daily/weekly: never run both writers at once. They
+# write overlapping files (driver-season-current-*) and share one Jolpica
+# rate budget; running them concurrently caused rebase conflicts that lost
+# a whole weekly batch on 2026-12-05.
 concurrency:
-  group: snapshot-weekly
+  group: snapshot-writers
   cancel-in-progress: false
 
 permissions:
@@ -19,12 +23,12 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45   # paced requests + long 429 backoff
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
@@ -37,6 +41,12 @@ jobs:
           # aborting on the 8 s user-request default.
           JOLPICA_FETCH_TIMEOUT_MS: "30000"
           SNAPSHOT_REQUEST_INTERVAL_MS: "3000"
+          # Pace every Jolpica request start (incl. helper fan-outs) under the
+          # ~4 req/s burst limit, and back off long enough on 429 to clear
+          # the rate window. Production leaves these unset.
+          JOLPICA_MIN_INTERVAL_MS: "1000"
+          JOLPICA_RETRY_ATTEMPTS: "5"
+          JOLPICA_RETRY_BASE_MS: "10000"
       - name: commit snapshot if changed
         run: |
           git config user.name  "snapshot-bot"
@@ -47,9 +57,17 @@ jobs:
             exit 0
           fi
           git commit -m "chore(snapshots): weekly refresh ($(date -u +%Y-%m-%d))"
-          git fetch origin main
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # Snapshot files are generated, so on a rebase conflict the copy we
+          # just produced wins (-X theirs = the commit being replayed) rather
+          # than discarding the whole batch. Retry covers a push race.
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git rebase -X theirs origin/main
+            if git push origin HEAD:main; then exit 0; fi
+            echo "push rejected (attempt $attempt) — retrying"
+            sleep 5
+          done
+          exit 1
       - name: fail if snapshot refresh had errors
         if: steps.refresh.outcome == 'failure'
         run: exit 1

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api/fetchWithTimeout", () => ({
   fetchWithTimeout: vi.fn(),
@@ -166,6 +166,58 @@ describe("createApiFetcher", () => {
       const apiFetch = createApiFetcher("https://example.test", "Example");
       await Promise.all([apiFetch("/x", 60), apiFetch("/x", 300)]);
       expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("batch pacing + retry options", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("spaces request starts by minIntervalMs (paces internal fan-outs too)", async () => {
+      vi.useFakeTimers();
+      vi.mocked(fetchWithTimeout).mockImplementation(
+        async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      );
+
+      const apiFetch = createApiFetcher("https://example.test", "Example", 2, undefined, {
+        minIntervalMs: 1000,
+      });
+      const a = apiFetch("/a", 60);
+      const b = apiFetch("/b", 60);
+      const c = apiFetch("/c", 60);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(1); // /a starts immediately
+      await vi.advanceTimersByTimeAsync(999);
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(1); // /b still waiting
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(3);
+      await Promise.all([a, b, c]);
+    });
+
+    it("does not pace when minIntervalMs is unset (production default)", async () => {
+      vi.mocked(fetchWithTimeout).mockImplementation(
+        async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      );
+      const apiFetch = createApiFetcher("https://example.test", "Example");
+      await Promise.all([apiFetch("/a", 60), apiFetch("/b", 60)]);
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+    });
+
+    it("passes retry options through (more attempts for batch jobs)", async () => {
+      vi.useFakeTimers();
+      vi.mocked(fetchWithTimeout).mockResolvedValue(new Response("slow down", { status: 429 }));
+      const apiFetch = createApiFetcher("https://example.test", "Example", 2, undefined, {
+        retry: { maxAttempts: 5, baseBackoffMs: 10 },
+      });
+      const p = apiFetch("/limited", 60);
+      const assertion = expect(p).rejects.toThrow(/429/);
+      await vi.runAllTimersAsync();
+      await assertion;
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(5);
     });
   });
 });
