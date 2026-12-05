@@ -1,0 +1,24 @@
+{
+  "circuitId": "spa",
+  "records": {
+    "mostWins": {
+      "driverId": "michael_schumacher",
+      "name": "Michael Schumacher",
+      "count": 6
+    },
+    "mostPoles": {
+      "driverId": "hamilton",
+      "name": "Lewis Hamilton",
+      "count": 6
+    },
+    "fastestLap": {
+      "driverId": "perez",
+      "name": "Sergio Pérez",
+      "time": "1:44.701",
+      "year": 2024
+    }
+  },
+  "raceCount": 59,
+  "snapshotAt": "2026-12-05T21:32:43.197Z",
+  "source": "jolpica"
+}

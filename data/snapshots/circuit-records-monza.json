@@ -1,0 +1,24 @@
+{
+  "circuitId": "monza",
+  "records": {
+    "mostWins": {
+      "driverId": "hamilton|michael_schumacher",
+      "name": "Lewis Hamilton / Michael Schumacher",
+      "count": 5
+    },
+    "mostPoles": {
+      "driverId": "hamilton",
+      "name": "Lewis Hamilton",
+      "count": 7
+    },
+    "fastestLap": {
+      "driverId": "norris",
+      "name": "Lando Norris",
+      "time": "1:20.901",
+      "year": 2025
+    }
+  },
+  "raceCount": 76,
+  "snapshotAt": "2026-12-05T21:35:37.466Z",
+  "source": "jolpica"
+}

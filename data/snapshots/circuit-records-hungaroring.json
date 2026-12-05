@@ -1,0 +1,24 @@
+{
+  "circuitId": "hungaroring",
+  "records": {
+    "mostWins": {
+      "driverId": "hamilton",
+      "name": "Lewis Hamilton",
+      "count": 8
+    },
+    "mostPoles": {
+      "driverId": "hamilton",
+      "name": "Lewis Hamilton",
+      "count": 9
+    },
+    "fastestLap": {
+      "driverId": "hamilton",
+      "name": "Lewis Hamilton",
+      "time": "1:16.627",
+      "year": 2020
+    }
+  },
+  "raceCount": 41,
+  "snapshotAt": "2026-12-05T21:34:05.141Z",
+  "source": "jolpica"
+}

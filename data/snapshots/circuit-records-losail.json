@@ -7,9 +7,9 @@
       "count": 3
     },
     "mostPoles": {
-      "driverId": "russell|hamilton|max_verstappen|piastri",
-      "name": "George Russell / Lewis Hamilton / Max Verstappen / Oscar Piastri",
-      "count": 1
+      "driverId": "russell",
+      "name": "George Russell",
+      "count": 2
     },
     "fastestLap": {
       "driverId": "norris",
@@ -18,7 +18,7 @@
       "year": 2024
     }
   },
-  "raceCount": 4,
-  "snapshotAt": "2026-11-23T05:43:25.364Z",
+  "raceCount": 5,
+  "snapshotAt": "2026-12-05T21:38:32.267Z",
   "source": "jolpica"
 }

@@ -1,0 +1,24 @@
+{
+  "circuitId": "interlagos",
+  "records": {
+    "mostWins": {
+      "driverId": "michael_schumacher",
+      "name": "Michael Schumacher",
+      "count": 4
+    },
+    "mostPoles": {
+      "driverId": "senna|massa|norris|hamilton|hakkinen|barrichello",
+      "name": "Ayrton Senna / Felipe Massa / Lando Norris / Lewis Hamilton / Mika Häkkinen / Rubens Barrichello",
+      "count": 3
+    },
+    "fastestLap": {
+      "driverId": "bottas",
+      "name": "Valtteri Bottas",
+      "time": "1:10.540",
+      "year": 2018
+    }
+  },
+  "raceCount": 43,
+  "snapshotAt": "2026-12-05T21:38:27.658Z",
+  "source": "jolpica"
+}

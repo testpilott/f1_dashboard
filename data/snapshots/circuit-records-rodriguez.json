@@ -1,0 +1,24 @@
+{
+  "circuitId": "rodriguez",
+  "records": {
+    "mostWins": {
+      "driverId": "max_verstappen",
+      "name": "Max Verstappen",
+      "count": 6
+    },
+    "mostPoles": {
+      "driverId": "clark",
+      "name": "Jim Clark",
+      "count": 4
+    },
+    "fastestLap": {
+      "driverId": "bottas",
+      "name": "Valtteri Bottas",
+      "time": "1:17.774",
+      "year": 2021
+    }
+  },
+  "raceCount": 26,
+  "snapshotAt": "2026-12-05T21:36:55.408Z",
+  "source": "jolpica"
+}
