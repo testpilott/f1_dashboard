@@ -58,7 +58,7 @@ Organised by feature, not by primitive vs composite.
 |---|---|
 | `layout/` | Navbar, sidebar, mobile nav |
 | `ui/` | shadcn primitives (Button, Card, Skeleton, Tooltip, SeasonPicker) |
-| `standings/` | StandingsTables, FormChip, MedalPositionBadge |
+| `standings/` | StandingsTables (orchestrator: data, tabs, dialog), DriverStandingsTable, ConstructorStandingsTable, FormChip, MedalPositionBadge, DriverSeasonDialog |
 | `race/` | RaceDetailClient, CircuitMap, TrackSVG, CircuitDetailsPanel, CircuitRecords, RaceStartTimes, TelemetryPanel, TeamRadioPanel, LapChart, LapTimeFallbackChart, TireStrategy, IncidentDialog, MarkerTally, CornerSelector |
 | `drivers/` | DriverHeadshot, DriverDetailPanel, FavoriteStar |
 | `schedule/` | ScheduleClient, ScheduleRow, SessionRow, RaceResultPanel (classification for finished races), CircuitThumb, Countdown |
