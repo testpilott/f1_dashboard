@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fetchWithTimeout } from "@/lib/api/fetchWithTimeout";
+import { fetchWithTimeout, DEFAULT_OUTBOUND_USER_AGENT } from "@/lib/api/fetchWithTimeout";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -51,5 +51,48 @@ describe("fetchWithTimeout", () => {
     vi.advanceTimersByTime(3_000);
 
     await expect(promise).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("fetchWithTimeout User-Agent", () => {
+  function sentHeaders(): Headers {
+    const init = (fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
+    return new Headers(init.headers);
+  }
+
+  it("sends the default outbound User-Agent when the caller sets none (Jolpica 403s Node's default)", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    await fetchWithTimeout("https://example.com/api");
+    expect(sentHeaders().get("user-agent")).toBe(DEFAULT_OUTBOUND_USER_AGENT);
+  });
+
+  it("keeps other caller headers alongside the User-Agent", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    await fetchWithTimeout("https://example.com/api", { headers: { Accept: "application/json" } });
+    const headers = sentHeaders();
+    expect(headers.get("accept")).toBe("application/json");
+    expect(headers.get("user-agent")).toBe(DEFAULT_OUTBOUND_USER_AGENT);
+  });
+
+  it("never overrides a caller-supplied User-Agent", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    await fetchWithTimeout("https://example.com/api", { headers: { "User-Agent": "custom/1.0" } });
+    expect(sentHeaders().get("user-agent")).toBe("custom/1.0");
+  });
+
+  it("uses the OUTBOUND_USER_AGENT env override when set", async () => {
+    vi.stubEnv("OUTBOUND_USER_AGENT", "f1-dashboard/0.1 (contact: ops@example.com)");
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    await fetchWithTimeout("https://example.com/api");
+    expect(sentHeaders().get("user-agent")).toBe("f1-dashboard/0.1 (contact: ops@example.com)");
+    vi.unstubAllEnvs();
+  });
+
+  it("ignores a blank env override and falls back to the default", async () => {
+    vi.stubEnv("OUTBOUND_USER_AGENT", "   ");
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    await fetchWithTimeout("https://example.com/api");
+    expect(sentHeaders().get("user-agent")).toBe(DEFAULT_OUTBOUND_USER_AGENT);
+    vi.unstubAllEnvs();
   });
 });
