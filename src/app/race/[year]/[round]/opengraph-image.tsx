@@ -1,7 +1,6 @@
 import { ImageResponse } from "next/og";
 import { getSchedule } from "@/lib/api/jolpica";
 
-export const runtime = "edge";
 export const alt = "F1 Race";
 export const size = { width: 1200, height: 630 } as const;
 export const contentType = "image/png";

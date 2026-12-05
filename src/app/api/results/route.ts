@@ -5,7 +5,6 @@ import { VALID_SEASON, VALID_ROUND, VALID_TYPE } from "@/lib/validators";
 
 export const revalidate = 3600;
 // Snapshot-backed: uses fs.readFile in readSnapshotOrFetch, so this route stays on Node.
-export const preferredRegion = "iad1";
 
 export async function GET(req: Request) {
   const blocked = rateLimited(req, "results");

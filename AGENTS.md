@@ -47,7 +47,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## Cache And Timing Rules
 
 1. **Do not scatter TTL magic numbers.** Shared timeout, stale-time, and `unstable_cache` TTL values must come from named constants in `src/lib/cacheStrategy.ts` or a dedicated timing/constants module.
-2. **Segment config exports stay literal.** In route/page segment config exports (`revalidate`, `maxDuration`, `preferredRegion`, etc.), use static literal values only (for example `21600`, not `6 * 3600`).
+2. **Segment config exports stay literal.** In route/page segment config exports (`revalidate`, `maxDuration`, `dynamic`, etc.), use static literal values only (for example `21600`, not `6 * 3600`). Do not add `runtime = "edge"` or `preferredRegion` — both are deprecated as of Next 16.5; the function region is set once in `vercel.json` (`regions`).
 3. **Every external fetcher must carry a `DataClass`.** If a helper wraps Jolpica/OpenF1/OpenMeteo/Wikidata-style traffic, it must accept or choose an explicit `DataClass` and pass it through to `adaptiveRevalidate()`.
 4. **Document unavoidable year literals.** Any remaining hardcoded year in constants must carry a comment explaining the upstream dependency and the update trigger.
 
@@ -69,7 +69,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## Deployment Safety (mandatory before pushing)
 
 1. **Run production build locally before push.** If changes touch `src/app/**`, API routes, Next segment config exports, or chart components, run `npm run build` (not only `npm test`) and fix all build/type errors first.
-2. **Segment config exports must be literals.** In route/page segment config exports (`revalidate`, `maxDuration`, `preferredRegion`, etc.), use static literal values only (for example `21600`, not `6 * 3600`). Name the bucket in a nearby comment if needed, but do not use arithmetic expressions.
+1a. **Run `npm run lint` before push.** CI's first step is Lint; a lint error fails the whole pipeline even when tests and build pass. After pushing, check the CI run result rather than assuming green.
+2. **Segment config exports must be literals.** In route/page segment config exports (`revalidate`, `maxDuration`, `dynamic`, etc.), use static literal values only (for example `21600`, not `6 * 3600`). Name the bucket in a nearby comment if needed, but do not use arithmetic expressions.
 3. **Do not assume third-party type exports.** For libraries like `@nivo/*`, verify available exported types in `node_modules/<pkg>/dist/types/index.d.ts` before importing named type exports.
 4. **Prefer local series/types over fragile library aliases.** When generic chart typing gets strict, define a local chart data type and pass it consistently to component generics and layer props.
 5. **After tool-based edits, re-read changed files before build.** If patching tools produce unexpected syntax/layout, validate by reading the full file and rerun `npm run build`.

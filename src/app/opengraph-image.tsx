@@ -1,7 +1,5 @@
 import { ImageResponse } from "next/og";
 
-// Next ImageResponse requires the edge runtime.
-export const runtime = "edge";
 export const alt = "F1 Dashboard";
 export const size = { width: 1200, height: 630 } as const;
 export const contentType = "image/png";
