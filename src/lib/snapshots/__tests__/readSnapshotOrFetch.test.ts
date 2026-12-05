@@ -1,11 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({
-  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+// Memoizing unstable_cache mock: like Vercel's Data Cache, an entry outlives
+// the request — and the deployment — that created it. A pass-through mock
+// could not catch snapshot files hiding behind a stale cache entry.
+const { mockReadSnapshot, cacheStore } = vi.hoisted(() => ({
+  mockReadSnapshot: vi.fn(),
+  cacheStore: new Map<string, Promise<unknown>>(),
 }));
 
-const { mockReadSnapshot } = vi.hoisted(() => ({
-  mockReadSnapshot: vi.fn(),
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    (fn: () => Promise<unknown>, keyParts: string[]) =>
+    () => {
+      const k = keyParts.join("|");
+      if (!cacheStore.has(k)) cacheStore.set(k, fn());
+      return cacheStore.get(k);
+    },
 }));
 
 vi.mock("@/lib/snapshots/readSnapshot", () => ({
@@ -17,6 +27,33 @@ import { readSnapshotOrFetch } from "@/lib/snapshots/readSnapshotOrFetch";
 describe("readSnapshotOrFetch", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    cacheStore.clear();
+  });
+
+  it("serves a newly deployed snapshot immediately (no cross-deploy staleness)", async () => {
+    // Deployment 1 ships the Nov 23 snapshot; a request reads it.
+    mockReadSnapshot.mockResolvedValue({ snapshotAt: "2026-11-23T05:30:00Z", source: "jolpica" });
+    const liveFn = vi.fn();
+    await readSnapshotOrFetch({ key: "driver-career-hamilton", liveFn, dataClass: "careerStats" });
+
+    // Deployment 2 ships a fresh file. The persistent cache entry from
+    // deployment 1 must not mask it (it did, for up to the 7-day TTL).
+    mockReadSnapshot.mockResolvedValue({ snapshotAt: "2026-12-05T21:16:00Z", source: "jolpica" });
+    const result = await readSnapshotOrFetch({ key: "driver-career-hamilton", liveFn, dataClass: "careerStats" });
+
+    expect(result).toEqual({ snapshotAt: "2026-12-05T21:16:00Z", source: "jolpica" });
+    expect(liveFn).not.toHaveBeenCalled();
+  });
+
+  it("still caches the live fallback so a snapshot miss doesn't hit upstream per request", async () => {
+    mockReadSnapshot.mockResolvedValue(null);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const liveFn = vi.fn().mockResolvedValue({ source: "live" });
+
+    await readSnapshotOrFetch({ key: "circuit-records-spa", liveFn, dataClass: "circuitRecords" });
+    await readSnapshotOrFetch({ key: "circuit-records-spa", liveFn, dataClass: "circuitRecords" });
+
+    expect(liveFn).toHaveBeenCalledTimes(1);
   });
 
   it("returns snapshot when present without calling live fn", async () => {

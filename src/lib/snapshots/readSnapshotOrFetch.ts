@@ -12,21 +12,30 @@ export interface ReadSnapshotOrFetchOptions<T> {
 }
 
 /**
- * Hot tier (unstable_cache) wraps cold tier (file) wraps live tier (network).
- * On live-fn 429/timeout, returns the snapshot if available — never throws
- * unless BOTH cold and live tiers fail.
+ * Cold tier (snapshot file) first, then a hot-cached live tier.
+ *
+ * Snapshot files ship inside each deployment and never change within one,
+ * so they are read directly — NOT through `unstable_cache`. Vercel's Data
+ * Cache persists across deployments; when the file read sat inside the
+ * cache (keyed only by snapshot name, TTL up to 7 days), a freshly deployed
+ * snapshot stayed hidden behind the previous deployment's cached copy for up
+ * to a week, which is what kept Production Smoke reporting 300h+ staleness.
+ *
+ * Only the live fallback is cached, so a snapshot miss doesn't hit the
+ * upstream on every request. On live failure it re-checks the snapshot (it
+ * may have appeared mid-deploy) and only throws if both tiers fail.
  *
  * Logs "[snapshot-miss]" when the cold tier was empty and the live tier was
- * used (used by Phase 6 observability).
+ * used (Phase 6 observability).
  */
-export function readSnapshotOrFetch<T>(opts: ReadSnapshotOrFetchOptions<T>): Promise<T> {
+export async function readSnapshotOrFetch<T>(opts: ReadSnapshotOrFetchOptions<T>): Promise<T> {
   const { key, liveFn, dataClass } = opts;
 
-  const cached = unstable_cache(
-    async () => {
-      const snapshot = await readSnapshot<T>(key);
-      if (snapshot !== null) return snapshot;
+  const snapshot = await readSnapshot<T>(key);
+  if (snapshot !== null) return snapshot;
 
+  const cachedLive = unstable_cache(
+    async () => {
       console.log(`[snapshot-miss] ${key} — falling through to live fetch`);
       try {
         return await liveFn();
@@ -41,9 +50,9 @@ export function readSnapshotOrFetch<T>(opts: ReadSnapshotOrFetchOptions<T>): Pro
         throw err;
       }
     },
-    ["snapshot", key, cacheKeySuffix(dataClass)],
+    ["snapshot-live", key, cacheKeySuffix(dataClass)],
     { revalidate: adaptiveRevalidate(dataClass) },
   );
 
-  return cached();
+  return cachedLive();
 }

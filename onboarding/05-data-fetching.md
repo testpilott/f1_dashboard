@@ -149,13 +149,18 @@ const payload = await readSnapshotOrFetch({
 
 Read order on every request:
 
-1. **Hot tier** — `unstable_cache` (Vercel Data Cache, per-edge, TTL-driven).
-2. **Cold tier** — `data/snapshots/<key>.json` (committed in the repo, survives
-   deploys, available on cold start with zero network IO). See the file shapes
-   in [src/lib/snapshots/types.ts](../src/lib/snapshots/types.ts).
-3. **Live tier** — `liveFn()` (calls the Jolpica fetcher above). If `liveFn`
-   throws (429, timeout), the cold tier is re-checked as a last resort so the
-   user gets *something*.
+1. **Snapshot file** — `data/snapshots/<key>.json` (committed in the repo,
+   shipped inside each deployment, zero network IO). Read directly on every
+   request — deliberately **not** through `unstable_cache`: Vercel's Data
+   Cache persists across deployments, so a cached copy would hide a freshly
+   deployed snapshot for up to the TTL (this caused week-plus staleness
+   until 2026-12). See the file shapes in
+   [src/lib/snapshots/types.ts](../src/lib/snapshots/types.ts).
+2. **Cached live tier** — only on a snapshot miss: `liveFn()` (the Jolpica
+   fetcher above) wrapped in `unstable_cache` with the DataClass TTL, so a
+   miss doesn't hit upstream on every request. If `liveFn` throws (429,
+   timeout), the snapshot file is re-checked as a last resort so the user
+   gets *something*.
 
 Writers live in `tools/snapshot-{daily,weekly}.ts` and run via GitHub Actions.
 See [06-caching.md](06-caching.md) for the cadence and

@@ -20,8 +20,9 @@ flowchart LR
 
 Diagram: [Mermaid (renders on GitHub)](diagrams/mermaid/system-context.md) · [PlantUML source](diagrams/puml/system-context.puml).
 
-A **persistent snapshot tier** sits between the Vercel Data Cache and the
-upstream APIs: read-heavy Jolpica-backed routes read from
+A **persistent snapshot tier** sits in front of the upstream APIs (and of the
+Vercel Data Cache, which only caches the live fallback on a snapshot miss):
+read-heavy Jolpica-backed routes read from
 `data/snapshots/*.json` (committed in the repo, refreshed nightly by a GitHub
 Action) before ever hitting Jolpica. This is what keeps cold lambdas and
 freshly-deployed regions out of Jolpica's 4 req/s burst limit. See
