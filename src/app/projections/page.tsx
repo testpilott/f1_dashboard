@@ -127,7 +127,8 @@ export default function ProjectionsPage() {
           Projections use a Monte Carlo simulation that runs {(10_000).toLocaleString()} race simulations
           for each remaining round. Each driver&apos;s expected finish is drawn from a normal
           distribution centred on their season average, with realistic variance. Points are awarded
-          per the 2026 scoring system (25-18-15…). Fastest-lap bonus is simulated stochastically.
+          per the current scoring system (25-18-15…, sprints 8-7-6…). There is no fastest-lap bonus
+          point (abolished from 2025).
           Sprint weekends run both a sprint and main race simulation. Percentile bands (P10–P90)
           show the range of plausible final championship points.
         </p>

@@ -1,11 +1,49 @@
-import { describe, expect, it } from "vitest";
-import {
-  normalizeSeason,
-  isValidSeasonParam,
-  seasonLabel,
-  SEASON_OPTIONS,
-  RECENT_SEASONS,
-} from "@/lib/season";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// season.ts derives the current year once at module load, so tests load it
+// at a frozen instant. Without this, every "2026" assertion below would have
+// started failing on 2027-03-01.
+type SeasonModule = typeof import("@/lib/season");
+
+async function loadSeasonAt(iso: string): Promise<SeasonModule> {
+  vi.setSystemTime(new Date(iso));
+  vi.resetModules();
+  return import("@/lib/season");
+}
+
+let normalizeSeason: SeasonModule["normalizeSeason"];
+let isValidSeasonParam: SeasonModule["isValidSeasonParam"];
+let seasonLabel: SeasonModule["seasonLabel"];
+let SEASON_OPTIONS: SeasonModule["SEASON_OPTIONS"];
+let RECENT_SEASONS: SeasonModule["RECENT_SEASONS"];
+
+beforeAll(async () => {
+  vi.useFakeTimers();
+  ({ normalizeSeason, isValidSeasonParam, seasonLabel, SEASON_OPTIONS, RECENT_SEASONS } =
+    await loadSeasonAt("2026-12-05T12:00:00Z"));
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
+
+describe("season rollover", () => {
+  it("keeps the prior season current through February (pre-season)", async () => {
+    const m = await loadSeasonAt("2027-02-28T23:59:59Z");
+    expect(m.CURRENT_SEASON_YEAR).toBe(2026);
+    expect(m.normalizeSeason("2026")).toBe("current");
+    expect(m.isValidSeasonParam("2027")).toBe(false);
+  });
+
+  it("rolls the current season over on March 1", async () => {
+    const m = await loadSeasonAt("2027-03-01T00:00:00Z");
+    expect(m.CURRENT_SEASON_YEAR).toBe(2027);
+    expect(m.normalizeSeason("2027")).toBe("current");
+    expect(m.normalizeSeason("2026")).toBe("2026");
+    expect(m.seasonLabel("current")).toBe("2027 (current)");
+    expect(m.SEASON_OPTIONS[0]).toBe("2027");
+  });
+});
 
 describe("normalizeSeason", () => {
   it("returns 'current' for null", () => {

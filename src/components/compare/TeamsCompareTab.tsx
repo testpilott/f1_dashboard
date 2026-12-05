@@ -90,7 +90,7 @@ export default function TeamsCompareTab() {
         <div className="text-center py-16 text-muted-foreground">
           <p className="text-5xl mb-4">🏎️</p>
           <p className="font-semibold text-foreground text-lg">Select two constructors to compare</p>
-          <p className="text-sm mt-1">2026 season head-to-head: points, wins, 1-2 finishes, and more</p>
+          <p className="text-sm mt-1">Season head-to-head: points, wins, 1-2 finishes, and more</p>
         </div>
       )}
 

@@ -54,6 +54,10 @@ export const KNOWN_CHAMPIONSHIPS: Readonly<Record<string, number>> = {
   button: 1,
   rosberg: 1, // Nico Rosberg, 2016
   norris: 1, // 2025
+  // 2026 — mathematically clinched before the Abu Dhabi finale: Jolpica
+  // standings at 2026-12-05 had Antonelli 427 vs Verstappen 316 with one
+  // non-sprint round (max 25 pts) left.
+  antonelli: 1,
 };
 
 /** Returns the floor (0 if the driver has no known championship). */

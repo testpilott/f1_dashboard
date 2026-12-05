@@ -15,6 +15,10 @@ describe("knownChampionships", () => {
     expect(KNOWN_CHAMPIONSHIPS.rosberg).toBe(1);
   });
 
+  it("includes the 2026 champion (Antonelli clinched before the Abu Dhabi finale)", () => {
+    expect(getKnownChampionshipFloor("antonelli")).toBe(1);
+  });
+
   it("returns 0 for drivers not on the closed champions list", () => {
     expect(getKnownChampionshipFloor("russell")).toBe(0);
     expect(getKnownChampionshipFloor("sainz")).toBe(0);

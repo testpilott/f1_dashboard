@@ -1,4 +1,6 @@
 // ─── F1 Team colours (2026 season) ───────────────────────────────────────────
+// Season-scoped: review when the next season's grid is confirmed (new or renamed
+// teams, livery changes). See onboarding/13-recipes.md → "Season rollover".
 
 export const TEAM_COLORS: Record<string, string> = {
   Mercedes: "#00D2BE",

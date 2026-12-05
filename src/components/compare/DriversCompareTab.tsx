@@ -10,6 +10,7 @@ import { circuitHeadToHead } from "@/lib/stats/circuitHeadToHead";
 import StatBar from "@/components/compare/StatBar";
 import CircuitHistory from "@/components/compare/CircuitHistory";
 import { useDriverComparison } from "@/hooks/useDriverComparison";
+import { CURRENT_SEASON_YEAR } from "@/lib/season";
 
 export default function DriversCompareTab() {
   const [driverAId, setDriverAId] = useState("");
@@ -106,7 +107,7 @@ export default function DriversCompareTab() {
               ? "Select two drivers above to compare"
               : "Now pick a second driver to start the comparison"}
           </p>
-          <p className="text-sm mt-1">Choose from the current 2026 championship standings</p>
+          <p className="text-sm mt-1">Choose from the current {CURRENT_SEASON_YEAR} championship standings</p>
         </div>
       )}
 
@@ -134,7 +135,7 @@ export default function DriversCompareTab() {
           </div>
 
           <div className="rounded-lg bg-surface-2 border border-border p-5 space-y-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">2026 Season</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">{CURRENT_SEASON_YEAR} Season</p>
             <StatBar label="Points" a={parseFloat(driverA.points)} b={parseFloat(driverB.points)} colorA={colorA} colorB={colorB} />
             <StatBar label="Wins" a={parseInt(driverA.wins, 10)} b={parseInt(driverB.wins, 10)} colorA={colorA} colorB={colorB} />
             <StatBar label="Champ position (higher = better)" a={21 - parseInt(driverA.position, 10)} b={21 - parseInt(driverB.position, 10)} colorA={colorA} colorB={colorB} />

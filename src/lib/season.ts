@@ -15,6 +15,12 @@ function getCurrentSeasonYear(): number {
 
 const CURRENT_YEAR = getCurrentSeasonYear();
 
+/**
+ * The active season as a 4-digit year (e.g. 2026). Use for UI copy instead of
+ * hardcoding a year — it rolls over automatically on March 1.
+ */
+export const CURRENT_SEASON_YEAR = CURRENT_YEAR;
+
 /** All valid season option values, descending (most recent first). */
 export const SEASON_OPTIONS: string[] = Array.from(
   { length: CURRENT_YEAR - FIRST_YEAR + 1 },
@@ -34,7 +40,7 @@ export function isValidSeasonParam(value: string): boolean {
 
 /**
  * Normalise a raw ?season= param.
- * Returns "current" for "2026", the 4-digit string for valid historical years,
+ * Returns "current" for the current year, the 4-digit string for valid historical years,
  * or "current" as a fallback for anything invalid.
  */
 export function normalizeSeason(raw: string | null): string {

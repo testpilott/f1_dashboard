@@ -8,6 +8,7 @@ import { getWeatherForecast } from "@/lib/api/openmeteo";
 import { CIRCUIT_COORDS } from "@/lib/constants";
 import { extractFulfilled } from "@/lib/api/promiseHelpers";
 import { tallySprintWins, type SprintWinTallies } from "@/lib/stats/sprintWins";
+import { CURRENT_SEASON_YEAR } from "@/lib/season";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,7 @@ export default async function HomePage() {
             </div>
           <div className="grid grid-cols-2 gap-3">
             {[
-              { href: "/schedule", label: "Calendar", sub: "Full 2026 schedule" },
+              { href: "/schedule", label: "Calendar", sub: `Full ${CURRENT_SEASON_YEAR} schedule` },
               { href: "/projections", label: "Projections", sub: "Monte Carlo sim" },
               { href: "/news", label: "News", sub: "Latest F1 news" },
             ].map(({ href, label, sub }) => (

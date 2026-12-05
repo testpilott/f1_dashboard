@@ -12,6 +12,7 @@ import {
   POINTS_SYSTEM,
   SPRINT_POINTS_SYSTEM,
   FASTEST_LAP_POINT,
+  fastestLapBonusApplies,
   RADIO_AVAILABLE_FROM,
   RADIO_AVAILABLE_THROUGH,
 } from "@/lib/constants";
@@ -196,6 +197,28 @@ describe("SPRINT_POINTS_SYSTEM", () => {
 describe("FASTEST_LAP_POINT", () => {
   it("is 1", () => {
     expect(FASTEST_LAP_POINT).toBe(1);
+  });
+});
+
+describe("fastestLapBonusApplies()", () => {
+  it("applies to Grand Prix races in the 2019–2024 era", () => {
+    expect(fastestLapBonusApplies(2019, false)).toBe(true);
+    expect(fastestLapBonusApplies(2024, false)).toBe(true);
+  });
+
+  it("does not apply before 2019 or after it was abolished for 2025", () => {
+    expect(fastestLapBonusApplies(2018, false)).toBe(false);
+    expect(fastestLapBonusApplies(2025, false)).toBe(false);
+    expect(fastestLapBonusApplies(2026, false)).toBe(false);
+  });
+
+  it("never applies to sprints", () => {
+    expect(fastestLapBonusApplies(2022, true)).toBe(false);
+    expect(fastestLapBonusApplies(2026, true)).toBe(false);
+  });
+
+  it("rejects non-finite seasons", () => {
+    expect(fastestLapBonusApplies(Number.NaN, false)).toBe(false);
   });
 });
 

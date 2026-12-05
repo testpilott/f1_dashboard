@@ -6,7 +6,7 @@ import type {
   DriverProjection,
   ConstructorProjection,
 } from "@/lib/types";
-import { POINTS_SYSTEM, SPRINT_POINTS_SYSTEM, FASTEST_LAP_POINT, getTeamColor } from "@/lib/constants";
+import { POINTS_SYSTEM, SPRINT_POINTS_SYSTEM, FASTEST_LAP_POINT, fastestLapBonusApplies, getTeamColor } from "@/lib/constants";
 
 const SIMULATIONS = 10_000;
 
@@ -87,12 +87,14 @@ const BASE_DNF_PROBABILITY = 0.15;
 
 /**
  * Simulate a single race for all drivers. Returns driver → points earned.
- * Includes DNF probability (weighted toward backmarkers) and fastest lap
- * awarded to the best-performing finisher in top 10.
+ * Includes DNF probability (weighted toward backmarkers) and, when
+ * `awardFastestLap` is set, the fastest-lap bonus for the best-performing
+ * top-10 finisher (see fastestLapBonusApplies — 2019–2024 Grands Prix only).
  */
 function simulateRace(
   drivers: DriverSim[],
-  isSprintRace = false
+  isSprintRace: boolean,
+  awardFastestLap: boolean
 ): Map<string, number> {
   const pointsTable = isSprintRace ? SPRINT_POINTS_SYSTEM : POINTS_SYSTEM;
 
@@ -138,7 +140,7 @@ function simulateRace(
   });
 
   // Award fastest lap bonus to the best-performing top-10 finisher
-  if (fastestLapCandidateIdx >= 0) {
+  if (awardFastestLap && fastestLapCandidateIdx >= 0) {
     const fl = simulated[fastestLapCandidateIdx].driverId;
     earned.set(fl, (earned.get(fl) ?? 0) + FASTEST_LAP_POINT);
   }
@@ -160,6 +162,7 @@ export function runProjections(
   const completedRaces = schedule.filter((r) => parseInt(r.round, 10) <= completedRound);
   const remainingRaces = schedule.filter((r) => parseInt(r.round, 10) > completedRound);
   const remainingSprintWeekends = remainingRaces.filter((r) => Boolean(r.Sprint)).length;
+  const awardGrandPrixFastestLap = fastestLapBonusApplies(currentSeason, false);
 
   const driverStats = buildDriverStats(standings, completedRaces);
 
@@ -225,13 +228,13 @@ export function runProjections(
     for (const race of remainingRaces) {
       const isSprint = Boolean(race.Sprint);
       // Simulate main race
-      const raceEarned = simulateRace(driverStats, false);
+      const raceEarned = simulateRace(driverStats, false, awardGrandPrixFastestLap);
       raceEarned.forEach((pts, dId) => {
         simPoints.set(dId, (simPoints.get(dId) ?? 0) + pts);
       });
       // Simulate sprint if weekend has one
       if (isSprint) {
-        const sprintEarned = simulateRace(driverStats, true);
+        const sprintEarned = simulateRace(driverStats, true, fastestLapBonusApplies(currentSeason, true));
         sprintEarned.forEach((pts, dId) => {
           simPoints.set(dId, (simPoints.get(dId) ?? 0) + pts);
         });

@@ -234,3 +234,33 @@ describe("runProjections() — edge cases", () => {
     }
   });
 });
+
+// ─── Fastest-lap bonus by season ──────────────────────────────────────────────
+// Two drivers, one remaining Grand Prix: the leader's gain is win, P2 or DNF.
+// The bonus (when it applies) always goes to the winner, so the leader's p90
+// gain is exactly 26 when the bonus applies and 25 when it doesn't.
+
+describe("runProjections() — fastest-lap bonus", () => {
+  function leaderP90Gain(season: string, sprint = false): number {
+    const schedule = [
+      makeRace({ season, round: "1" }),
+      makeRace({ season, round: "2", ...(sprint ? { Sprint: { date: "2026-06-01", time: "10:00:00Z" } } : {}) }),
+    ];
+    const result = runProjections(STANDINGS_2, CONSTRUCTOR_STANDINGS_2, schedule, 1);
+    const leader = result.drivers.find((d) => d.driverId === "max")!;
+    return leader.projectedPoints.p90 - leader.currentPoints;
+  }
+
+  it("awards no fastest-lap point in 2025+ seasons (abolished)", () => {
+    expect(leaderP90Gain("2026")).toBe(25);
+  });
+
+  it("still awards it for 2019–2024 seasons", () => {
+    expect(leaderP90Gain("2024")).toBe(26);
+  });
+
+  it("never awards it on a sprint (sprint winner adds exactly 8)", () => {
+    // Main race win (25, no bonus in 2026) + sprint win (8) = 33.
+    expect(leaderP90Gain("2026", true)).toBe(33);
+  });
+});

@@ -261,6 +261,28 @@ unseeded one):
    description too long, spaces in slug, missing fields).
 8. Commit: `feat(constants): seed circuit-details for <circuitId>`.
 
+## Season rollover
+
+The app's "current" season is derived from the date in
+[src/lib/season.ts](../src/lib/season.ts): it flips to the new year on
+**March 1** (`CURRENT_SEASON_YEAR`). UI copy reads that constant, so no
+year strings need editing. What still needs a human, once the new grid is
+confirmed (typically January–February):
+
+| When | File | What to change |
+|---|---|---|
+| Title decided (Nov/Dec) | `src/lib/constants/knownChampionships.ts` | Add/bump the new champion (+ test) |
+| New grid confirmed | `src/lib/constants/teams.ts` | Colours + logos for new/renamed teams |
+| New grid confirmed | `src/lib/drivers-static.ts` | Static bios for rookies |
+| New calendar published | `src/lib/constants/circuits.ts`, `src/lib/time/raceTime.ts`, `src/lib/constants/circuitDetails.ts` | Coordinates/timezone/details for new venues |
+| FOM publishes new outline assets | `src/lib/constants/circuits.ts` | Bump `CIRCUIT_ASSET_SEASON` |
+| OpenF1 backfills radio | `src/lib/constants/race.ts` | Bump `RADIO_AVAILABLE_THROUGH` |
+| A smoke driver leaves the grid | `tools/snapshot-weekly.ts`, `tools/smoke-api.mjs` | Swap `REQUIRED_DRIVER_IDS` / smoke check targets |
+
+Verify after rollover: `src/lib/__tests__/season.test.ts` covers the
+Feb 28 → Mar 1 boundary; trigger `snapshot-daily` and `snapshot-weekly`
+manually from the Actions tab and confirm Production Smoke stays green.
+
 ## Common pitfalls
 
 | Pitfall | Fix |
