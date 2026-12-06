@@ -4,46 +4,18 @@
   "summary": {
     "driverId": "rafael_camara",
     "season": "2026",
-    "rows": [
-      {
-        "round": 20,
-        "raceName": "Brazilian Grand Prix",
-        "grid": 11,
-        "finish": 20,
-        "points": 0,
-        "status": "Lapped",
-        "fastestLap": false
-      },
-      {
-        "round": 21,
-        "raceName": "Las Vegas Grand Prix",
-        "grid": 15,
-        "finish": 16,
-        "points": 0,
-        "status": "Finished",
-        "fastestLap": false
-      },
-      {
-        "round": 22,
-        "raceName": "Qatar Grand Prix",
-        "grid": 18,
-        "finish": 16,
-        "points": 0,
-        "status": "Lapped",
-        "fastestLap": false
-      }
-    ],
+    "rows": [],
     "aggregates": {
-      "races": 3,
+      "races": 0,
       "wins": 0,
       "podiums": 0,
       "points": 0,
-      "dnfs": 2,
+      "dnfs": 0,
       "fastestLaps": 0,
-      "avgFinish": 17.3,
-      "avgGrid": 14.7
+      "avgFinish": 0,
+      "avgGrid": 0
     }
   },
-  "snapshotAt": "2026-12-05T22:19:10.970Z",
+  "snapshotAt": "2026-12-06T05:03:17.271Z",
   "source": "jolpica"
 }
