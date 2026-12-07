@@ -3,7 +3,7 @@
   "career": {
     "wins": 9,
     "podiums": 56,
-    "starts": 195,
+    "starts": 196,
     "fastestLaps": 15,
     "championships": 0
   },
@@ -18,6 +18,6 @@
     2025,
     2026
   ],
-  "snapshotAt": "2026-12-05T22:11:22.512Z",
+  "snapshotAt": "2026-12-07T05:37:46.052Z",
   "source": "jolpica"
 }

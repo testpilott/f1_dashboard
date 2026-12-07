@@ -2,9 +2,9 @@
   "circuitId": "yas_marina",
   "records": {
     "mostWins": {
-      "driverId": "hamilton|max_verstappen",
-      "name": "Lewis Hamilton / Max Verstappen",
-      "count": 5
+      "driverId": "max_verstappen",
+      "name": "Max Verstappen",
+      "count": 6
     },
     "mostPoles": {
       "driverId": "hamilton|max_verstappen",
@@ -18,7 +18,7 @@
       "year": 2024
     }
   },
-  "raceCount": 17,
-  "snapshotAt": "2026-12-05T22:30:18.508Z",
+  "raceCount": 18,
+  "snapshotAt": "2026-12-07T05:55:36.773Z",
   "source": "jolpica"
 }

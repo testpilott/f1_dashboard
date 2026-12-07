@@ -2,8 +2,8 @@
   "driverId": "piastri",
   "career": {
     "wins": 9,
-    "podiums": 30,
-    "starts": 92,
+    "podiums": 31,
+    "starts": 93,
     "fastestLaps": 9,
     "championships": 0
   },
@@ -13,6 +13,6 @@
     2025,
     2026
   ],
-  "snapshotAt": "2026-12-05T22:08:28.288Z",
+  "snapshotAt": "2026-12-07T05:34:52.922Z",
   "source": "jolpica"
 }
